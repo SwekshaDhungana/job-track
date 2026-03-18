@@ -1,12 +1,34 @@
-export default function DashboardPage() {
+import { redirect } from "next/navigation";
+
+import { DashboardSidebar } from "@/components/dashboard/sidebar";
+import { DashboardStatsPanel } from "@/components/dashboard/stats-panel";
+import { getAuthSession } from "@/lib/auth/session";
+
+export default async function DashboardPage() {
+  const session = await getAuthSession();
+
+  if (!session?.user) {
+    redirect("/auth");
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-6 py-12">
-      <section className="w-full rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold text-zinc-900">Dashboard Module Scaffold</h1>
-        <p className="mt-2 text-sm text-zinc-600">
-          Dashboard features and data integration will be implemented in later phases.
-        </p>
-      </section>
+    <main className="min-h-screen bg-zinc-50">
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col lg:flex-row">
+        <DashboardSidebar email={session.user.email ?? "Unknown user"} />
+
+        <section className="flex-1 px-6 py-8 lg:px-8 lg:py-10">
+          <header>
+            <h2 className="text-2xl font-semibold text-zinc-900">Application Overview</h2>
+            <p className="mt-2 text-sm text-zinc-600">
+              Track pipeline health with live metrics from your job data.
+            </p>
+          </header>
+
+          <div className="mt-6">
+            <DashboardStatsPanel />
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
