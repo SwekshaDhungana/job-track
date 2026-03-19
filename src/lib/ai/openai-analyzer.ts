@@ -17,6 +17,8 @@ type OpenAiChatCompletionResponse = {
   };
 };
 
+const REQUEST_TIMEOUT_MS = 20_000;
+
 const extractJsonObject = (rawText: string): unknown => {
   const trimmed = rawText.trim();
 
@@ -44,28 +46,44 @@ export class OpenAiResumeAnalyzer implements ResumeAnalyzer {
   }
 
   async analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        temperature: 0.2,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You analyze resumes against job descriptions. Return only valid JSON with keys: matchScore (0-100 number), missingKeywords (string[]), improvementSuggestions (string[]).",
-          },
-          {
-            role: "user",
-            content: `Resume:\n${input.resumeText}\n\nJob Description:\n${input.jobDescription}`,
-          },
-        ],
-      }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+    let response: Response;
+
+    try {
+      response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: this.model,
+          temperature: 0.2,
+          messages: [
+            {
+              role: "system",
+              content:
+                "You analyze resumes against job descriptions. Return only valid JSON with keys: matchScore (0-100 number), missingKeywords (string[]), improvementSuggestions (string[]).",
+            },
+            {
+              role: "user",
+              content: `Resume:\n${input.resumeText}\n\nJob Description:\n${input.jobDescription}`,
+            },
+          ],
+        }),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        throw new ApiError(504, "OPENAI_TIMEOUT", "OpenAI request timed out.");
+      }
+
+      throw new ApiError(502, "OPENAI_REQUEST_FAILED", "Unable to reach OpenAI.");
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const payload = (await response.json()) as OpenAiChatCompletionResponse;
 

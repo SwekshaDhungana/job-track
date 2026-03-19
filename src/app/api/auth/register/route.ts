@@ -1,46 +1,43 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { hashPassword } from "@/lib/auth/password";
 import { createUser, findUserByEmail } from "@/lib/auth/user";
-import { isValidEmail, normalizeEmail, validatePassword } from "@/lib/auth/validation";
+import { normalizeEmail } from "@/lib/auth/validation";
 
-type RegisterRequestBody = {
-  email?: string;
-  password?: string;
-};
+const registerSchema = z
+  .object({
+    email: z.string().trim().email("Invalid email format."),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters long.")
+      .max(128, "Password must be 128 characters or fewer."),
+  })
+  .strict();
 
 export async function POST(request: Request) {
-  let body: RegisterRequestBody;
+  let payload: unknown;
 
   try {
-    body = (await request.json()) as RegisterRequestBody;
+    payload = await request.json();
   } catch {
     return NextResponse.json({ message: "Invalid JSON payload." }, { status: 400 });
   }
 
-  if (!body.email || !body.password) {
-    return NextResponse.json({ message: "Email and password are required." }, { status: 400 });
+  const parsed = registerSchema.safeParse(payload);
+
+  if (!parsed.success) {
+    return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
   }
 
-  const email = normalizeEmail(body.email);
-
-  if (!isValidEmail(email)) {
-    return NextResponse.json({ message: "Invalid email format." }, { status: 400 });
-  }
-
-  const passwordValidationError = validatePassword(body.password);
-
-  if (passwordValidationError) {
-    return NextResponse.json({ message: passwordValidationError }, { status: 400 });
-  }
-
+  const email = normalizeEmail(parsed.data.email);
   const existingUser = await findUserByEmail(email);
 
   if (existingUser) {
     return NextResponse.json({ message: "Email is already registered." }, { status: 409 });
   }
 
-  const passwordHash = await hashPassword(body.password);
+  const passwordHash = await hashPassword(parsed.data.password);
   const user = await createUser(email, passwordHash);
 
   return NextResponse.json(

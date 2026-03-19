@@ -29,5 +29,6 @@ export const handleApiError = (error: unknown): NextResponse<ApiErrorResponse> =
     return jsonError(error.status, error.code, error.message);
   }
 
+  console.error(error);
   return jsonError(500, "INTERNAL_SERVER_ERROR", "Something went wrong.");
 };

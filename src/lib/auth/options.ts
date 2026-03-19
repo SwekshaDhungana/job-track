@@ -1,13 +1,16 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 
+import { env } from "@/lib/env";
 import { verifyPassword } from "@/lib/auth/password";
 import { findUserByEmail } from "@/lib/auth/user";
 import { isValidEmail, normalizeEmail } from "@/lib/auth/validation";
 
 export const authOptions: NextAuthOptions = {
+  secret: env.NEXTAUTH_SECRET,
   session: {
     strategy: "jwt",
+    maxAge: 60 * 60 * 24 * 7,
   },
   pages: {
     signIn: "/auth",

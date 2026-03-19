@@ -1,13 +1,12 @@
 import type { Job } from "@prisma/client";
 
+import { ApiError } from "@/lib/api/errors";
 import {
   createJob,
-  deleteJobById,
-  findJobByIdAndUserId,
+  deleteJobByIdAndUserId,
   listJobsByUserId,
-  updateJobById,
+  updateJobByIdAndUserId,
 } from "@/lib/jobs/repository";
-import { ApiError } from "@/lib/api/errors";
 import { parseCreateJobInput, parseJobId, parseUpdateJobInput } from "@/lib/jobs/validation";
 import type { JobDto } from "@/types/job";
 
@@ -40,26 +39,23 @@ export const updateJobForUser = async (
   payload: unknown,
 ): Promise<JobDto> => {
   const jobId = parseJobId(rawJobId);
-  const existingJob = await findJobByIdAndUserId(jobId, userId);
+  const input = parseUpdateJobInput(payload);
+  const updatedJob = await updateJobByIdAndUserId(jobId, userId, input);
 
-  if (!existingJob) {
+  if (!updatedJob) {
     throw new ApiError(404, "NOT_FOUND", "Job not found.");
   }
-
-  const input = parseUpdateJobInput(payload);
-  const updatedJob = await updateJobById(jobId, input);
 
   return toJobDto(updatedJob);
 };
 
 export const deleteJobForUser = async (userId: string, rawJobId: string): Promise<{ id: string }> => {
   const jobId = parseJobId(rawJobId);
-  const existingJob = await findJobByIdAndUserId(jobId, userId);
+  const deleted = await deleteJobByIdAndUserId(jobId, userId);
 
-  if (!existingJob) {
+  if (!deleted) {
     throw new ApiError(404, "NOT_FOUND", "Job not found.");
   }
 
-  await deleteJobById(jobId);
   return { id: jobId };
 };

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { JobColumn } from "@/components/jobs/job-column";
 import { JobFormModal } from "@/components/jobs/job-form-modal";
-import { createJob, deleteJob, fetchJobs, updateJob } from "@/lib/jobs/client";
+import { createJob, deleteJob, fetchJobs, subscribeToJobs, updateJob } from "@/lib/jobs/client";
 import { JOB_STATUS_LABEL, JOB_STATUS_ORDER } from "@/lib/jobs/constants";
 import type { CreateJobInput, JobDto, UpdateJobInput } from "@/types/job";
 
@@ -32,18 +32,14 @@ export function JobBoard() {
   const [isSubmittingForm, setIsSubmittingForm] = useState(false);
   const [mutationMessage, setMutationMessage] = useState<string | null>(null);
 
-  const loadJobs = async (signal: AbortSignal) => {
+  const loadJobs = async (forceRefresh = false) => {
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const nextJobs = await fetchJobs(signal);
+      const nextJobs = await fetchJobs({ forceRefresh });
       setJobs(nextJobs);
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
-        return;
-      }
-
       const message = error instanceof Error ? error.message : "Failed to load jobs.";
       setErrorMessage(message);
       setJobs([]);
@@ -53,12 +49,19 @@ export function JobBoard() {
   };
 
   useEffect(() => {
-    const controller = new AbortController();
+    let isMounted = true;
 
-    void loadJobs(controller.signal);
+    const unsubscribe = subscribeToJobs((nextJobs) => {
+      if (isMounted) {
+        setJobs(nextJobs);
+      }
+    });
+
+    void loadJobs();
 
     return () => {
-      controller.abort();
+      isMounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -120,11 +123,9 @@ export function JobBoard() {
 
     try {
       if (formMode === "create") {
-        const created = await createJob(input as CreateJobInput);
-        setJobs((previous) => [created, ...previous]);
+        await createJob(input as CreateJobInput);
       } else if (editingJob) {
-        const updated = await updateJob(editingJob.id, input as UpdateJobInput);
-        setJobs((previous) => previous.map((job) => (job.id === editingJob.id ? updated : job)));
+        await updateJob(editingJob.id, input as UpdateJobInput);
       }
 
       setIsFormOpen(false);
@@ -149,7 +150,6 @@ export function JobBoard() {
 
     try {
       await deleteJob(job.id);
-      setJobs((previous) => previous.filter((item) => item.id !== job.id));
     } catch (error) {
       setMutationMessage(error instanceof Error ? error.message : "Failed to delete job.");
     } finally {
@@ -186,8 +186,7 @@ export function JobBoard() {
     markJobPending(draggedJob.id, true);
 
     try {
-      const updated = await updateJob(draggedJob.id, { status: nextStatus });
-      setJobs((current) => current.map((job) => (job.id === updated.id ? updated : job)));
+      await updateJob(draggedJob.id, { status: nextStatus });
     } catch (error) {
       setJobs(previousJobs);
       setMutationMessage(error instanceof Error ? error.message : "Failed to move job.");
@@ -200,13 +199,16 @@ export function JobBoard() {
     return (
       <section className="mt-8 space-y-4">
         <header className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-zinc-900">Job Tracker</h3>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Job Tracker</h3>
         </header>
         <div className="grid gap-4 xl:grid-cols-4">
           {JOB_STATUS_ORDER.map((status) => (
-            <div key={status} className="animate-pulse rounded-2xl border border-zinc-200 bg-white p-4">
-              <div className="h-4 w-24 rounded bg-zinc-200" />
-              <div className="mt-4 h-24 rounded bg-zinc-100" />
+            <div
+              key={status}
+              className="animate-pulse rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/80"
+            >
+              <div className="h-4 w-24 rounded bg-zinc-200 dark:bg-zinc-700" />
+              <div className="mt-4 h-24 rounded bg-zinc-100 dark:bg-zinc-800" />
             </div>
           ))}
         </div>
@@ -216,14 +218,13 @@ export function JobBoard() {
 
   if (errorMessage) {
     return (
-      <section className="mt-8 rounded-xl border border-red-200 bg-red-50 p-5">
-        <p className="text-sm font-medium text-red-700">{errorMessage}</p>
+      <section className="mt-8 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900/60 dark:bg-red-950/40">
+        <p className="text-sm font-medium text-red-700 dark:text-red-300">{errorMessage}</p>
         <button
           type="button"
           className="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-500"
           onClick={() => {
-            const controller = new AbortController();
-            void loadJobs(controller.signal);
+            void loadJobs(true);
           }}
         >
           Retry
@@ -236,46 +237,66 @@ export function JobBoard() {
     <section className="mt-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-zinc-900">Job Tracker</h3>
-          <p className="text-sm text-zinc-600">Drag cards between columns to update application status.</p>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Job Tracker</h3>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Drag cards between columns to update application status.
+          </p>
         </div>
         <button
           type="button"
           onClick={openCreateForm}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           Add Job
         </button>
       </header>
 
       {mutationMessage ? (
-        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
           {mutationMessage}
         </p>
       ) : null}
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-4">
-        {JOB_STATUS_ORDER.map((status) => (
-          <JobColumn
-            key={status}
-            status={status}
-            title={JOB_STATUS_LABEL[status]}
-            jobs={groupedJobs[status]}
-            isActiveDropTarget={activeDropStatus === status}
-            onDragOver={setActiveDropStatus}
-            onDragLeave={() => setActiveDropStatus(null)}
-            onDrop={handleDropToStatus}
-            onEdit={openEditForm}
-            onDelete={handleDelete}
-            onDragStart={setDraggingJobId}
-            onDragEnd={() => {
-              setDraggingJobId(null);
-              setActiveDropStatus(null);
-            }}
-            pendingJobIds={pendingJobIds}
-          />
-        ))}
-      </div>
+      {jobs.length === 0 ? (
+        <section className="mt-5 rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center dark:border-zinc-700 dark:bg-zinc-900/70">
+          <h4 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            No jobs tracked yet
+          </h4>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Add your first application to start organizing your pipeline.
+          </p>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          >
+            Add your first job
+          </button>
+        </section>
+      ) : (
+        <div className="mt-5 grid gap-4 xl:grid-cols-4">
+          {JOB_STATUS_ORDER.map((status) => (
+            <JobColumn
+              key={status}
+              status={status}
+              title={JOB_STATUS_LABEL[status]}
+              jobs={groupedJobs[status]}
+              isActiveDropTarget={activeDropStatus === status}
+              onDragOver={setActiveDropStatus}
+              onDragLeave={() => setActiveDropStatus(null)}
+              onDrop={handleDropToStatus}
+              onEdit={openEditForm}
+              onDelete={handleDelete}
+              onDragStart={setDraggingJobId}
+              onDragEnd={() => {
+                setDraggingJobId(null);
+                setActiveDropStatus(null);
+              }}
+              pendingJobIds={pendingJobIds}
+            />
+          ))}
+        </div>
+      )}
 
       <JobFormModal
         key={`${formMode}-${editingJob?.id ?? "new"}-${isFormOpen ? "open" : "closed"}`}

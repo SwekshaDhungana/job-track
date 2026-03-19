@@ -1,108 +1,70 @@
-import type { JobStatus } from "@prisma/client";
-
-import type { CreateJobInput, UpdateJobInput } from "@/types/job";
+import { z } from "zod";
 
 import { ApiError } from "@/lib/api/errors";
+import type { CreateJobInput, UpdateJobInput } from "@/types/job";
 
-const JOB_STATUSES: JobStatus[] = ["Applied", "Interview", "Rejected", "Offer"];
+const statusSchema = z.enum(["Applied", "Interview", "Rejected", "Offer"]);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null;
-};
+const companySchema = z
+  .string()
+  .trim()
+  .min(1, "company is required.")
+  .max(120, "company must be 120 characters or fewer.");
 
-const parseRequiredString = (value: unknown, fieldName: string): string => {
-  if (typeof value !== "string") {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} must be a string.`);
+const roleSchema = z
+  .string()
+  .trim()
+  .min(1, "role is required.")
+  .max(120, "role must be 120 characters or fewer.");
+
+const notesSchema = z
+  .union([z.string().trim().max(2000, "notes must be 2000 characters or fewer."), z.null()])
+  .optional()
+  .transform((value) => {
+    if (value === undefined || value === null) {
+      return value;
+    }
+
+    return value.length === 0 ? null : value;
+  });
+
+const createJobSchema = z
+  .object({
+    company: companySchema,
+    role: roleSchema,
+    status: statusSchema.optional(),
+    notes: notesSchema,
+  })
+  .strict();
+
+const updateJobSchema = z
+  .object({
+    company: companySchema.optional(),
+    role: roleSchema.optional(),
+    status: statusSchema.optional(),
+    notes: notesSchema,
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: "At least one field is required to update a job.",
+  });
+
+const parseWithSchema = <T>(schema: z.ZodType<T>, value: unknown): T => {
+  const parsed = schema.safeParse(value);
+
+  if (!parsed.success) {
+    throw new ApiError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid request.");
   }
 
-  const trimmed = value.trim();
-
-  if (trimmed.length === 0) {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} is required.`);
-  }
-
-  return trimmed;
-};
-
-const parseOptionalString = (value: unknown, fieldName: string): string | undefined => {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (typeof value !== "string") {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} must be a string.`);
-  }
-
-  const trimmed = value.trim();
-
-  if (trimmed.length === 0) {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} cannot be empty.`);
-  }
-
-  return trimmed;
-};
-
-const parseOptionalNotes = (value: unknown): string | null | undefined => {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (value === null) {
-    return null;
-  }
-
-  if (typeof value !== "string") {
-    throw new ApiError(400, "VALIDATION_ERROR", "notes must be a string or null.");
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? null : trimmed;
-};
-
-const parseOptionalStatus = (value: unknown): JobStatus | undefined => {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (typeof value !== "string" || !JOB_STATUSES.includes(value as JobStatus)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "status is invalid.");
-  }
-
-  return value as JobStatus;
+  return parsed.data;
 };
 
 export const parseCreateJobInput = (value: unknown): CreateJobInput => {
-  if (!isRecord(value)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
-  }
-
-  return {
-    company: parseRequiredString(value.company, "company"),
-    role: parseRequiredString(value.role, "role"),
-    status: parseOptionalStatus(value.status),
-    notes: parseOptionalNotes(value.notes),
-  };
+  return parseWithSchema(createJobSchema, value);
 };
 
 export const parseUpdateJobInput = (value: unknown): UpdateJobInput => {
-  if (!isRecord(value)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
-  }
-
-  const input: UpdateJobInput = {
-    company: parseOptionalString(value.company, "company"),
-    role: parseOptionalString(value.role, "role"),
-    status: parseOptionalStatus(value.status),
-    notes: parseOptionalNotes(value.notes),
-  };
-
-  const hasAnyField = Object.values(input).some((fieldValue) => fieldValue !== undefined);
-
-  if (!hasAnyField) {
-    throw new ApiError(400, "VALIDATION_ERROR", "At least one field is required to update a job.");
-  }
-
-  return input;
+  return parseWithSchema(updateJobSchema, value);
 };
 
 export const parseJobId = (id: string): string => {

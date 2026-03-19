@@ -1,65 +1,55 @@
+import { z } from "zod";
+
 import { ApiError } from "@/lib/api/errors";
 import type { AnalyzeInput, AnalyzeResult } from "@/types/analyze";
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null;
-};
+const analyzeInputSchema = z
+  .object({
+    resumeText: z
+      .string()
+      .trim()
+      .min(1, "resumeText is required.")
+      .max(20000, "resumeText must be 20000 characters or fewer."),
+    jobDescription: z
+      .string()
+      .trim()
+      .min(1, "jobDescription is required.")
+      .max(20000, "jobDescription must be 20000 characters or fewer."),
+  })
+  .strict();
 
-const parseNonEmptyString = (value: unknown, fieldName: string): string => {
-  if (typeof value !== "string") {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} must be a string.`);
+const analyzeResultSchema = z
+  .object({
+    matchScore: z.number().finite().min(0).max(100),
+    missingKeywords: z.array(z.string().trim().min(1)).max(25),
+    improvementSuggestions: z.array(z.string().trim().min(1)).max(10),
+  })
+  .strict();
+
+const parseWithSchema = <T>(schema: z.ZodType<T>, value: unknown, code: string): T => {
+  const parsed = schema.safeParse(value);
+
+  if (!parsed.success) {
+    throw new ApiError(400, code, parsed.error.issues[0]?.message ?? "Invalid request.");
   }
 
-  const normalized = value.trim();
-
-  if (!normalized) {
-    throw new ApiError(400, "VALIDATION_ERROR", `${fieldName} is required.`);
-  }
-
-  return normalized;
+  return parsed.data;
 };
 
 export const parseAnalyzeInput = (value: unknown): AnalyzeInput => {
-  if (!isRecord(value)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
-  }
-
-  const resumeText = parseNonEmptyString(value.resumeText, "resumeText");
-  const jobDescription = parseNonEmptyString(value.jobDescription, "jobDescription");
-
-  return {
-    resumeText,
-    jobDescription,
-  };
+  return parseWithSchema(analyzeInputSchema, value, "VALIDATION_ERROR");
 };
 
 export const assertAnalyzeResult = (value: unknown): AnalyzeResult => {
-  if (!isRecord(value)) {
-    throw new ApiError(500, "INVALID_AI_RESPONSE", "AI response must be a JSON object.");
+  const parsed = analyzeResultSchema.safeParse(value);
+
+  if (!parsed.success) {
+    throw new ApiError(500, "INVALID_AI_RESPONSE", parsed.error.issues[0]?.message ?? "Invalid AI response.");
   }
-
-  const { matchScore, missingKeywords, improvementSuggestions } = value;
-
-  if (typeof matchScore !== "number" || Number.isNaN(matchScore)) {
-    throw new ApiError(500, "INVALID_AI_RESPONSE", "AI response missing valid matchScore.");
-  }
-
-  if (!Array.isArray(missingKeywords) || !missingKeywords.every((item) => typeof item === "string")) {
-    throw new ApiError(500, "INVALID_AI_RESPONSE", "AI response missing valid missingKeywords.");
-  }
-
-  if (
-    !Array.isArray(improvementSuggestions) ||
-    !improvementSuggestions.every((item) => typeof item === "string")
-  ) {
-    throw new ApiError(500, "INVALID_AI_RESPONSE", "AI response missing valid improvementSuggestions.");
-  }
-
-  const normalizedScore = Math.max(0, Math.min(100, Math.round(matchScore)));
 
   return {
-    matchScore: normalizedScore,
-    missingKeywords: missingKeywords.map((item) => item.trim()).filter(Boolean),
-    improvementSuggestions: improvementSuggestions.map((item) => item.trim()).filter(Boolean),
+    matchScore: Math.round(parsed.data.matchScore),
+    missingKeywords: parsed.data.missingKeywords,
+    improvementSuggestions: parsed.data.improvementSuggestions,
   };
 };

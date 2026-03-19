@@ -1,7 +1,7 @@
-import { deleteJobForUser, updateJobForUser } from "@/lib/jobs/service";
 import { ApiError } from "@/lib/api/errors";
-import { requireAuthUserId } from "@/lib/auth/require-user";
 import { handleApiError, jsonSuccess } from "@/lib/api/response";
+import { requireAuthUserId } from "@/lib/auth/require-user";
+import { deleteJobForUser, updateJobForUser } from "@/lib/jobs/service";
 
 type JobRouteContext = {
   params: Promise<{

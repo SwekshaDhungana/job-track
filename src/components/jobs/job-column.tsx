@@ -42,20 +42,24 @@ export function JobColumn({
         event.preventDefault();
         onDrop(status);
       }}
-      className={`min-h-[20rem] rounded-2xl border bg-white/80 p-4 transition ${
-        isActiveDropTarget ? "border-zinc-400 ring-2 ring-zinc-200" : "border-zinc-200"
+      className={`min-h-[20rem] rounded-2xl border bg-white/80 p-4 transition dark:bg-zinc-900/70 ${
+        isActiveDropTarget
+          ? "border-zinc-400 ring-2 ring-zinc-200 dark:border-zinc-500 dark:ring-zinc-700"
+          : "border-zinc-200 dark:border-zinc-800"
       }`}
     >
       <header className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-        <span className={`rounded-md border px-2 py-1 text-xs font-medium ${JOB_STATUS_THEME[status]}`}>
+        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h3>
+        <span
+          className={`rounded-md border px-2 py-1 text-xs font-medium ${JOB_STATUS_THEME[status]}`}
+        >
           {jobs.length}
         </span>
       </header>
 
       <div className="space-y-3">
         {jobs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
             Drop a job here
           </div>
         ) : (

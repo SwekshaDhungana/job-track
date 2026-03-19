@@ -22,24 +22,35 @@ export const listJobsByUserId = async (userId: string): Promise<Job[]> => {
   });
 };
 
-export const findJobByIdAndUserId = async (jobId: string, userId: string): Promise<Job | null> => {
-  return prisma.job.findFirst({
+export const updateJobByIdAndUserId = async (
+  jobId: string,
+  userId: string,
+  input: UpdateJobInput,
+): Promise<Job | null> => {
+  const result = await prisma.job.updateMany({
+    where: {
+      id: jobId,
+      userId,
+    },
+    data: input,
+  });
+
+  if (result.count === 0) {
+    return null;
+  }
+
+  return prisma.job.findUnique({
+    where: { id: jobId },
+  });
+};
+
+export const deleteJobByIdAndUserId = async (jobId: string, userId: string): Promise<boolean> => {
+  const result = await prisma.job.deleteMany({
     where: {
       id: jobId,
       userId,
     },
   });
-};
 
-export const updateJobById = async (jobId: string, input: UpdateJobInput): Promise<Job> => {
-  return prisma.job.update({
-    where: { id: jobId },
-    data: input,
-  });
-};
-
-export const deleteJobById = async (jobId: string): Promise<void> => {
-  await prisma.job.delete({
-    where: { id: jobId },
-  });
+  return result.count > 0;
 };

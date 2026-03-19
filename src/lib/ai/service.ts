@@ -1,27 +1,23 @@
-import type { AnalyzeInput, AnalyzeResult } from "@/types/analyze";
-
+import { env } from "@/lib/env";
 import { MockResumeAnalyzer } from "@/lib/ai/mock-analyzer";
 import { OpenAiResumeAnalyzer } from "@/lib/ai/openai-analyzer";
+import type { AnalyzeInput, AnalyzeResult } from "@/types/analyze";
 
 type ResumeAnalyzer = {
   analyze: (input: AnalyzeInput) => Promise<AnalyzeResult>;
 };
 
-const defaultModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
+const mockAnalyzer = new MockResumeAnalyzer();
+const openAiAnalyzer = env.OPENAI_API_KEY
+  ? new OpenAiResumeAnalyzer(env.OPENAI_API_KEY, env.OPENAI_MODEL)
+  : null;
 
-const createAnalyzer = (): ResumeAnalyzer => {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-
-  if (!apiKey) {
-    return new MockResumeAnalyzer();
-  }
-
-  return new OpenAiResumeAnalyzer(apiKey, defaultModel);
+const getAnalyzer = (): ResumeAnalyzer => {
+  return openAiAnalyzer ?? mockAnalyzer;
 };
 
 export const analyzeResumeAgainstJobDescription = async (
   input: AnalyzeInput,
 ): Promise<AnalyzeResult> => {
-  const analyzer = createAnalyzer();
-  return analyzer.analyze(input);
+  return getAnalyzer().analyze(input);
 };

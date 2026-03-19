@@ -1,65 +1,106 @@
-import Image from "next/image";
+import Link from "next/link";
 
-export default function Home() {
+import { Brand } from "@/components/Brand";
+import { CTA } from "@/components/landing/CTA";
+import { Features } from "@/components/landing/Features";
+import { Hero } from "@/components/landing/Hero";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { getAuthSession } from "@/lib/auth/session";
+
+const workflowSteps = [
+  {
+    title: "Add jobs",
+    description:
+      "Capture each role once and keep every application stage organized in a clear board.",
+  },
+  {
+    title: "Analyze resume",
+    description:
+      "Run your resume against a target job description to surface fit gaps and missing keywords.",
+  },
+  {
+    title: "Improve and apply",
+    description:
+      "Use the feedback loop to refine your materials and apply with stronger positioning.",
+  },
+];
+
+export default async function HomePage() {
+  const session = await getAuthSession();
+  const isAuthenticated = Boolean(session?.user);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-[linear-gradient(180deg,#f5f5f4_0%,#ffffff_18%,#f8fafc_100%)] text-zinc-950 dark:bg-[linear-gradient(180deg,#09090b_0%,#111827_22%,#09090b_100%)] dark:text-zinc-50">
+      <div className="relative overflow-hidden">
+        <div className="absolute inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.98),rgba(245,245,244,0.92)_36%,rgba(167,243,208,0.26)_68%,rgba(255,255,255,0)_100%)] dark:bg-[radial-gradient(circle_at_top_left,rgba(39,39,42,0.96),rgba(9,9,11,0.94)_32%,rgba(16,185,129,0.12)_64%,rgba(9,9,11,0)_100%)]" />
+        <div className="absolute right-0 top-12 -z-10 h-80 w-80 rounded-full bg-emerald-200/40 blur-3xl dark:bg-emerald-500/10" />
+        <div className="absolute left-12 top-24 -z-10 h-72 w-72 rounded-full bg-amber-100/70 blur-3xl dark:bg-sky-500/10" />
+
+        <div className="mx-auto w-full max-w-6xl px-6 pb-12 pt-8 lg:px-8 lg:pb-14">
+          <header className="flex flex-wrap items-center justify-between gap-4 rounded-full border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/80">
+            <Brand className="space-y-0" titleClassName="text-lg" />
+            <nav className="flex flex-wrap items-center gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+              <Link
+                href="#features"
+                className="rounded-full px-4 py-2 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+              >
+                Features
+              </Link>
+              <Link
+                href="#how-it-works"
+                className="rounded-full px-4 py-2 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+              >
+                How It Works
+              </Link>
+              <ThemeToggle />
+              <Link
+                href={isAuthenticated ? "/dashboard" : "/auth"}
+                className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-zinc-900 transition hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+              >
+                {isAuthenticated ? "Dashboard" : "Sign in"}
+              </Link>
+            </nav>
+          </header>
+
+          <Hero isAuthenticated={isAuthenticated} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      <Features />
+
+      <section id="how-it-works" className="py-14 sm:py-16">
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">
+              How it works
+            </p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+              A tighter loop from application tracking to resume improvement.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            {workflowSteps.map((step, index) => (
+              <article
+                key={step.title}
+                className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80"
+              >
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <h3 className="mt-6 text-xl font-semibold text-zinc-900 dark:text-zinc-100">
+                  {step.title}
+                </h3>
+                <p className="mt-3 text-sm leading-7 text-zinc-600 dark:text-zinc-400">
+                  {step.description}
+                </p>
+              </article>
+            ))}
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <CTA isAuthenticated={isAuthenticated} />
+    </main>
   );
 }

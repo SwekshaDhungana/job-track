@@ -2,17 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { calculateDashboardStats, emptyDashboardStats } from "@/lib/jobs/stats";
-import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
-import type { JobDto } from "@/types/job";
-
 import { StatCard } from "@/components/dashboard/stat-card";
-
-type JobsListSuccess = ApiSuccessResponse<{
-  jobs: JobDto[];
-}>;
-
-type JobsListResponse = JobsListSuccess | ApiErrorResponse;
+import { fetchJobs, subscribeToJobs } from "@/lib/jobs/client";
+import { calculateDashboardStats, emptyDashboardStats } from "@/lib/jobs/stats";
+import type { JobDto } from "@/types/job";
 
 const loadingCards = ["Total Applications", "Interviews", "Offers", "Rejection Rate"];
 
@@ -21,46 +14,35 @@ export function DashboardStatsPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadJobs = async (signal: AbortSignal) => {
+  const loadJobs = async (forceRefresh = false) => {
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const response = await fetch("/api/jobs", {
-        method: "GET",
-        cache: "no-store",
-        signal,
-      });
-
-      const payload = (await response.json()) as JobsListResponse;
-
-      if (!response.ok || !payload || payload.ok !== true) {
-        const message = payload && payload.ok === false ? payload.error.message : "Failed to load jobs.";
-        setErrorMessage(message);
-        setJobs([]);
-        return;
-      }
-
-      setJobs(payload.data.jobs);
+      const nextJobs = await fetchJobs({ forceRefresh });
+      setJobs(nextJobs);
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
-        return;
-      }
-
-      setErrorMessage("Unable to load dashboard stats.");
-      setJobs([]);
+      const message = error instanceof Error ? error.message : "Unable to load dashboard stats.";
+      setErrorMessage(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    const controller = new AbortController();
+    let isMounted = true;
 
-    void loadJobs(controller.signal);
+    const unsubscribe = subscribeToJobs((nextJobs) => {
+      if (isMounted) {
+        setJobs(nextJobs);
+      }
+    });
+
+    void loadJobs();
 
     return () => {
-      controller.abort();
+      isMounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -73,29 +55,31 @@ export function DashboardStatsPanel() {
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {loadingCards.map((label) => (
-            <article key={label} className="animate-pulse rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-              <div className="h-3 w-28 rounded bg-zinc-200" />
-              <div className="mt-4 h-8 w-16 rounded bg-zinc-200" />
-              <div className="mt-3 h-3 w-36 rounded bg-zinc-200" />
+            <article
+              key={label}
+              className="animate-pulse rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80"
+            >
+              <div className="h-3 w-28 rounded bg-zinc-200 dark:bg-zinc-700" />
+              <div className="mt-4 h-8 w-16 rounded bg-zinc-200 dark:bg-zinc-700" />
+              <div className="mt-3 h-3 w-36 rounded bg-zinc-200 dark:bg-zinc-700" />
             </article>
           ))}
         </div>
-        <p className="text-sm text-zinc-600">Loading dashboard metrics...</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading dashboard metrics...</p>
       </div>
     );
   }
 
   if (errorMessage) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-        <p className="text-sm font-medium text-red-700">{errorMessage}</p>
+      <div className="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900/60 dark:bg-red-950/40">
+        <p className="text-sm font-medium text-red-700 dark:text-red-300">{errorMessage}</p>
         <button
           type="button"
           onClick={() => {
-            const controller = new AbortController();
-            void loadJobs(controller.signal);
+            void loadJobs(true);
           }}
-          className="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-500"
+          className="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-red-500"
         >
           Retry
         </button>
@@ -113,8 +97,16 @@ export function DashboardStatsPanel() {
           value={String(safeStats.totalApplications)}
           caption="All tracked jobs"
         />
-        <StatCard label="Interviews" value={String(safeStats.interviews)} caption="Active interview stages" />
-        <StatCard label="Offers" value={String(safeStats.offers)} caption="Offer-stage opportunities" />
+        <StatCard
+          label="Interviews"
+          value={String(safeStats.interviews)}
+          caption="Active interview stages"
+        />
+        <StatCard
+          label="Offers"
+          value={String(safeStats.offers)}
+          caption="Offer-stage opportunities"
+        />
         <StatCard
           label="Rejection Rate"
           value={`${safeStats.rejectionRate}%`}
@@ -122,9 +114,11 @@ export function DashboardStatsPanel() {
         />
       </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Insights</h2>
-        <p className="mt-2 text-sm text-zinc-700">
+      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          Insights
+        </h2>
+        <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">
           {safeStats.totalApplications === 0
             ? "No applications yet. Add jobs to start seeing trend data."
             : `${safeStats.interviews} interviews and ${safeStats.offers} offers from ${safeStats.totalApplications} applications.`}
