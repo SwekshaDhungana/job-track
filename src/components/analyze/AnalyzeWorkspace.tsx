@@ -4,12 +4,17 @@ import { useState, type FormEvent } from "react";
 
 import { AnalyzeForm, type AnalyzeFormValues } from "@/components/analyze/AnalyzeForm";
 import { AnalyzeResult } from "@/components/analyze/AnalyzeResult";
+import { MAX_ANALYZE_TEXT_LENGTH } from "@/lib/ai/constants";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
 import type { AnalyzeResult as AnalyzeResultType } from "@/types/analyze";
 
 const INITIAL_VALUES: AnalyzeFormValues = {
   resumeText: "",
   jobDescription: "",
+};
+
+type UploadResumeResponse = {
+  text: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -51,17 +56,91 @@ const getAnalyzeResult = (payload: unknown): AnalyzeResultType | null => {
   return payload.data;
 };
 
+const getUploadedResumeText = (payload: unknown): string | null => {
+  if (!isRecord(payload)) {
+    return null;
+  }
+
+  return typeof payload.text === "string" ? payload.text : null;
+};
+
 export function AnalyzeWorkspace() {
   const [values, setValues] = useState<AnalyzeFormValues>(INITIAL_VALUES);
   const [result, setResult] = useState<AnalyzeResultType | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [uploadedResumeName, setUploadedResumeName] = useState<string | null>(null);
+  const [resumeUploadErrorMessage, setResumeUploadErrorMessage] = useState<string | null>(null);
+  const [resumeUploadSuccessMessage, setResumeUploadSuccessMessage] = useState<string | null>(null);
 
   const handleFieldChange = (field: keyof AnalyzeFormValues, value: string) => {
     setValues((previous) => ({
       ...previous,
       [field]: value,
     }));
+  };
+
+  const handleResumeFileSelect = async (file: File | null) => {
+    if (!file) {
+      return;
+    }
+
+    setIsUploadingResume(true);
+    setResumeUploadErrorMessage(null);
+    setResumeUploadSuccessMessage(null);
+    setErrorMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/upload-resume", {
+        method: "POST",
+        body: formData,
+      });
+
+      let data: unknown = null;
+
+      try {
+        data = (await response.json()) as UploadResumeResponse | ApiErrorResponse;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok) {
+        throw new Error(getApiErrorMessage(data) ?? "Failed to extract text from this resume PDF.");
+      }
+
+      const extractedText = getUploadedResumeText(data);
+
+      if (!extractedText) {
+        throw new Error("Received an unexpected response from the resume upload API.");
+      }
+
+      const needsTrim = extractedText.length > MAX_ANALYZE_TEXT_LENGTH;
+      const nextResumeText = needsTrim
+        ? extractedText.slice(0, MAX_ANALYZE_TEXT_LENGTH).trimEnd()
+        : extractedText;
+
+      setValues((previous) => ({
+        ...previous,
+        resumeText: nextResumeText,
+      }));
+      setResult(null);
+      setUploadedResumeName(file.name);
+      setResumeUploadSuccessMessage(
+        needsTrim
+          ? `Text extracted from ${file.name}. It was trimmed to ${MAX_ANALYZE_TEXT_LENGTH.toLocaleString()} characters to fit the analyzer.`
+          : `Text extracted from ${file.name}. Review it and click Analyze when ready.`,
+      );
+    } catch (error) {
+      setResumeUploadErrorMessage(
+        error instanceof Error ? error.message : "Failed to extract resume text from this PDF.",
+      );
+    } finally {
+      setIsUploadingResume(false);
+    }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -124,7 +203,12 @@ export function AnalyzeWorkspace() {
         <AnalyzeForm
           values={values}
           isSubmitting={isSubmitting}
+          isUploadingResume={isUploadingResume}
+          uploadedResumeName={uploadedResumeName}
+          resumeUploadErrorMessage={resumeUploadErrorMessage}
+          resumeUploadSuccessMessage={resumeUploadSuccessMessage}
           onChange={handleFieldChange}
+          onResumeFileSelect={handleResumeFileSelect}
           onSubmit={handleSubmit}
         />
 

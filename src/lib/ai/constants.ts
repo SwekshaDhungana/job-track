@@ -1,0 +1,1 @@
+export const MAX_ANALYZE_TEXT_LENGTH = 20000;

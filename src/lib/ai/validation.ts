@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_ANALYZE_TEXT_LENGTH } from "@/lib/ai/constants";
 import { ApiError } from "@/lib/api/errors";
 import type { AnalyzeInput, AnalyzeResult } from "@/types/analyze";
 
@@ -9,12 +10,18 @@ const analyzeInputSchema = z
       .string()
       .trim()
       .min(1, "resumeText is required.")
-      .max(20000, "resumeText must be 20000 characters or fewer."),
+      .max(
+        MAX_ANALYZE_TEXT_LENGTH,
+        `resumeText must be ${MAX_ANALYZE_TEXT_LENGTH} characters or fewer.`,
+      ),
     jobDescription: z
       .string()
       .trim()
       .min(1, "jobDescription is required.")
-      .max(20000, "jobDescription must be 20000 characters or fewer."),
+      .max(
+        MAX_ANALYZE_TEXT_LENGTH,
+        `jobDescription must be ${MAX_ANALYZE_TEXT_LENGTH} characters or fewer.`,
+      ),
   })
   .strict();
 
@@ -44,7 +51,11 @@ export const assertAnalyzeResult = (value: unknown): AnalyzeResult => {
   const parsed = analyzeResultSchema.safeParse(value);
 
   if (!parsed.success) {
-    throw new ApiError(500, "INVALID_AI_RESPONSE", parsed.error.issues[0]?.message ?? "Invalid AI response.");
+    throw new ApiError(
+      500,
+      "INVALID_AI_RESPONSE",
+      parsed.error.issues[0]?.message ?? "Invalid AI response.",
+    );
   }
 
   return {
