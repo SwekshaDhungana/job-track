@@ -17,7 +17,7 @@ export function Brand({ className, tagline, taglineClassName, titleClassName }: 
     <div className={joinClasses("space-y-1", className)}>
       <p
         className={joinClasses(
-          "text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100",
+          "inline-block text-2xl font-black leading-none tracking-[-0.06em] text-zinc-900 dark:text-zinc-100",
           titleClassName,
         )}
       >

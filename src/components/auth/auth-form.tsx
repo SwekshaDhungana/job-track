@@ -86,9 +86,6 @@ export function AuthForm() {
       <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
         {mode === "login" ? "Login" : "Create Account"}
       </h1>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-        Credentials authentication with a local user store.
-      </p>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <div>

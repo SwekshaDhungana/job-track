@@ -18,7 +18,7 @@ export function Hero({ isAuthenticated }: HeroProps) {
     : { href: "/auth/login", label: "Get Started" };
 
   return (
-    <section className="py-12 sm:py-16">
+    <section className="pt-12 sm:pt-16">
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:items-center">
         <div className="max-w-2xl">
           <span className="inline-flex items-center rounded-full border border-zinc-200 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-zinc-600 shadow-sm backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-300">

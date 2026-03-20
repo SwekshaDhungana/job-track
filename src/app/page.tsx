@@ -36,26 +36,26 @@ export default async function HomePage() {
         <div className="absolute right-0 top-12 -z-10 h-80 w-80 rounded-full bg-emerald-200/40 blur-3xl dark:bg-emerald-500/10" />
         <div className="absolute left-12 top-24 -z-10 h-72 w-72 rounded-full bg-amber-100/70 blur-3xl dark:bg-sky-500/10" />
 
-        <div className="mx-auto w-full max-w-6xl px-6 pb-12 pt-8 lg:px-8 lg:pb-14">
-          <header className="flex flex-wrap items-center justify-between gap-4 rounded-full border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/80">
-            <Brand className="space-y-0" titleClassName="text-lg" />
-            <nav className="flex flex-wrap items-center gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-12 pt-8 lg:px-2 lg:pb-14">
+          <header className="flex flex-col items-stretch gap-4 rounded-3xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:rounded-full dark:border-white/10 dark:bg-zinc-950/80">
+            <Brand className="space-y-0" titleClassName="text-base sm:text-lg" />
+            <nav className="flex w-full flex-col items-stretch gap-3 text-sm font-medium text-zinc-600 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center dark:text-zinc-300">
               <Link
                 href="#features"
-                className="rounded-full px-4 py-2 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+                className="inline-flex w-full items-center justify-center rounded-full px-4 py-2 text-center transition hover:bg-zinc-100 hover:text-zinc-900 sm:w-auto dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
               >
                 Features
               </Link>
               <Link
                 href="#how-it-works"
-                className="rounded-full px-4 py-2 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+                className="inline-flex w-full items-center justify-center rounded-full px-4 py-2 text-center transition hover:bg-zinc-100 hover:text-zinc-900 sm:w-auto dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
               >
                 How It Works
               </Link>
-              <ThemeToggle />
+              <ThemeToggle className="w-full sm:w-auto" />
               <Link
                 href={isAuthenticated ? "/dashboard" : "/auth"}
-                className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-zinc-900 transition hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                className="inline-flex w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-zinc-900 transition hover:border-zinc-400 hover:bg-zinc-50 sm:w-auto dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
               >
                 {isAuthenticated ? "Dashboard" : "Sign in"}
               </Link>

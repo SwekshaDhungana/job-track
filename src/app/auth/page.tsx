@@ -17,7 +17,7 @@ export default async function AuthPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl items-center justify-center bg-zinc-50 px-6 py-12 dark:bg-zinc-950">
+    <main className="mx-auto flex min-h-screen w-full items-center justify-center bg-zinc-50 px-6 py-12 dark:bg-zinc-950">
       <div className="flex w-full max-w-md flex-col items-center gap-8">
         <Brand
           tagline={BRAND_TAGLINE}
