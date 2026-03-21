@@ -1,36 +1,158 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jobora
 
-## Getting Started
+Jobora is a full-stack job tracker built with Next.js, Prisma, and PostgreSQL.
 
-First, run the development server:
+I built it to keep applications in one place and to add a simple resume-vs-job-description analyzer on top of that workflow.
+
+## What it does
+
+- sign up and log in with email/password
+- track jobs in a Kanban-style board
+- create, edit, delete, search, and filter job entries
+- upload a PDF resume and compare it against a job description
+- use OpenAI for resume analysis when an API key is available
+- fall back to a local mock analyzer when OpenAI is not configured
+
+## Stack
+
+- Next.js 16
+- React 19
+- TypeScript
+- Tailwind CSS 4
+- Prisma
+- PostgreSQL
+- NextAuth
+- Zod
+
+## Local setup
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create a local `.env` file based on `.env.example`.
+
+Example values:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/job_tracker?schema=public"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="replace-with-a-long-random-secret"
+OPENAI_API_KEY="replace-with-openai-api-key"
+OPENAI_MODEL="gpt-4o-mini"
+NEXT_PUBLIC_APP_NAME="AI Job Tracker"
+```
+
+Notes:
+
+- `DATABASE_URL` is required
+- `NEXTAUTH_SECRET` is required
+- `OPENAI_API_KEY` is optional
+- if `OPENAI_API_KEY` is missing, the app uses the mock analyzer instead
+
+Start the local database:
+
+```bash
+npm run db:up
+```
+
+Apply migrations:
+
+```bash
+npx prisma migrate deploy
+```
+
+Start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run dev
+npm run build
+npm run start
+npm run lint
+npm run lint:fix
+npm run format
+npm run format:write
+npm run db:up
+npm run db:down
+npm run db:logs
+npm run prisma:generate
+npm run prisma:migrate
+npm run prisma:deploy
+npm run prisma:studio
+```
 
-## Learn More
+## Auth and data
 
-To learn more about Next.js, take a look at the following resources:
+- auth is handled with NextAuth credentials
+- users register through `/api/auth/register`
+- dashboard routes and job APIs require a signed-in user
+- each user only has access to their own jobs
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The current schema includes:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `User`
+- `Job`
+- `JobStatus` with `Applied`, `Interview`, `Rejected`, and `Offer`
 
-## Deploy on Vercel
+## Resume analyzer
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The analyzer lives at `/dashboard/analyze`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+It accepts PDF uploads up to 5 MB, extracts text on the server, and compares the resume text against a target job description.
+
+If `OPENAI_API_KEY` is present, the app calls OpenAI. If not, it uses a built-in fallback analyzer so the feature still works during local development.
+
+## Deployment notes
+
+This project can be deployed on Vercel, but it needs a hosted Postgres database. A local Docker database will not work in production.
+
+Required production env vars:
+
+- `DATABASE_URL`
+- `NEXTAUTH_SECRET`
+- `NEXTAUTH_URL`
+- `OPENAI_API_KEY` if you want real OpenAI analysis
+
+After setting the hosted `DATABASE_URL`, run Prisma migrations against that database.
+
+Git Bash:
+
+```bash
+export DATABASE_URL="your-hosted-postgres-url"
+npx prisma migrate deploy
+```
+
+PowerShell:
+
+```powershell
+$env:DATABASE_URL="your-hosted-postgres-url"
+npx prisma migrate deploy
+```
+
+## Project structure
+
+```text
+src/
+  app/
+  components/
+  lib/
+  types/
+prisma/
+  migrations/
+  schema.prisma
+```
+
+## Small notes
+
+- `.env.example` is only a sample file, not a source of truth
+- `src/app/api/db-test/route.ts` is development-only and returns `404` in production
